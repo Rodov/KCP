@@ -509,6 +509,22 @@ header {
   text-shadow: 0 0 10px color-mix(in srgb, var(--status-text) 50%, transparent);
 }
 
+/* Ссылка на камеру: всегда внизу, даже когда процента нет */
+.printer-card .camera-link {
+  margin-top: auto;
+  color: #4dabf7;
+  font-size: 0.95em;
+  pointer-events: auto;
+}
+
+.printer-card .camera-link:hover {
+  color: #00d4ff;
+}
+
+:root[data-theme='light'] .printer-card .camera-link {
+  color: #1565c0;
+}
+
 /* Свободному принтеру процент не нужен */
 .printer-card.ready .progress-text-large,
 .printer-card.complete .progress-text-large {

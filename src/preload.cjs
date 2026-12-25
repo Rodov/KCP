@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('electronAPI', {
   openPrinterWindow: (printer) => ipcRenderer.invoke('open-printer-window', printer),
   focusPrinterWindow: (printerId) => ipcRenderer.invoke('focus-printer-window', printerId),
+  openCameraWindow: (printer) => ipcRenderer.invoke('open-camera-window', printer),
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
 
@@ -58,6 +59,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onBambuPrinterUpdate: (callback) =>
     ipcRenderer.on('bambu-printer-update', (event, ...args) => callback(...args)),
   removeBambuUpdateListener: () => ipcRenderer.removeAllListeners('bambu-printer-update'),
+
+  // Окно камеры
+  getCameraPrinter: () => ipcRenderer.invoke('get-camera-printer'),
+  findPrinterWebPort: (ip) => ipcRenderer.invoke('find-printer-web-port', ip),
+  startCameraUpdates: (printerId) => ipcRenderer.send('start-camera-updates', printerId),
+  stopCameraUpdates: (printerId) => ipcRenderer.send('stop-camera-updates', printerId),
+  onCameraFrame: (callback) =>
+    ipcRenderer.on('bambu-camera-update', (event, ...args) => callback(...args)),
+  onCameraFailed: (callback) => ipcRenderer.on('bambu-camera-failed', () => callback()),
+  onCameraPrinterChanged: (callback) => ipcRenderer.on('camera-printer-changed', () => callback()),
 
   // Network Scanner
   scanNetwork: () => ipcRenderer.invoke('scan-network'),

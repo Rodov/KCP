@@ -15,12 +15,7 @@ import { fileURLToPath } from 'url';
 import fs, { readFileSync } from 'fs';
 import os from 'os';
 import CachedStore from './cached-store.js';
-import {
-  hasEventLog,
-  readEventLog,
-  appendEventLog,
-  rewriteEventLog,
-} from './event-log.js';
+import { hasEventLog, readEventLog, appendEventLog, rewriteEventLog } from './event-log.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,13 +32,7 @@ import WebServer from './web-server.js';
 import { checkForUpdates } from './update-checker.js';
 import { fetchHttpSnapshot } from './camera-snapshot.js';
 import { autoMigrate, forceCleanup } from './data-migration.js';
-import {
-  t,
-  loadLanguages,
-  selectLanguage,
-  getLanguages,
-  getLocalization,
-} from './localization.js';
+import { t, loadLanguages, selectLanguage, getLanguages, getLocalization } from './localization.js';
 
 const store = new CachedStore();
 
@@ -53,6 +42,8 @@ let isQuitting = false; // настоящий выход, а не закрыти
 // У каждого принтера своё окно: id принтера -> данные принтера и id -> окно
 const printerTabs = new Map();
 const printerWindows = new Map();
+// Окна камер: id принтера -> { window, printer }
+const cameraWindows = new Map();
 
 const bambuConnections = new Map();
 const tuyaConnections = new Map();
@@ -303,7 +294,7 @@ function createMainWindow() {
   });
 
   mainWindow.on('closed', () => {
-    for (const window of [...printerWindows.values()]) window.close();
+    for (const window of getPrinterWindows()) window.close();
     mainWindow = null;
   });
 }
@@ -395,7 +386,9 @@ function getUserLanguagesDir() {
 
 /** Папка, куда пользователь кладёт свой файл локализации. */
 function getLanguagesDir() {
-  return process.platform === 'win32' ? path.resolve(getBuiltInLanguagesDir()) : getUserLanguagesDir();
+  return process.platform === 'win32'
+    ? path.resolve(getBuiltInLanguagesDir())
+    : getUserLanguagesDir();
 }
 
 function initLanguages() {
@@ -408,7 +401,7 @@ function setLanguage(code) {
   selectLanguage(code);
   createApplicationMenu();
   updateTrayMenu();
-  for (const window of [mainWindow, ...printerWindows.values()]) {
+  for (const window of [mainWindow, ...getPrinterWindows()]) {
     if (window && !window.isDestroyed()) window.webContents.send('language-changed', code);
   }
 }
@@ -600,6 +593,11 @@ function createApplicationMenu() {
   Menu.setApplicationMenu(menu);
 }
 
+/** Все окна принтеров: с интерфейсом и с камерой. */
+function getPrinterWindows() {
+  return [...printerWindows.values(), ...[...cameraWindows.values()].map(({ window }) => window)];
+}
+
 /** Отправить сообщение в окно принтера, если оно открыто. */
 function sendToPrinterWindow(printerId, channel, ...args) {
   const window = printerWindows.get(String(printerId));
@@ -607,8 +605,7 @@ function sendToPrinterWindow(printerId, channel, ...args) {
 }
 
 /** Новое окно — со сдвигом от предыдущего, чтобы не закрывало его целиком. */
-function getPrinterWindowPosition(width, height) {
-  const previous = [...printerWindows.values()].pop();
+function getPrinterWindowPosition(width, height, previous) {
   if (!previous) return {};
   const step = 32;
   const bounds = previous.getNormalBounds();
@@ -626,7 +623,7 @@ function createPrinterWindow(printer) {
   const window = new BrowserWindow({
     width,
     height,
-    ...getPrinterWindowPosition(width, height),
+    ...getPrinterWindowPosition(width, height, [...printerWindows.values()].pop()),
     minWidth: 800,
     minHeight: 600,
     webPreferences: {
@@ -645,15 +642,56 @@ function createPrinterWindow(printer) {
   printerWindows.set(printer.id, window);
 
   window.loadFile('src/printer-tabs-window.html');
-  setupPrinterInterfaceFrames(window.webContents, printer.id);
+  const contents = window.webContents;
+  setupPrinterInterfaceFrames(contents, printer.id);
 
   window.on('closed', () => {
-    stopCameraUpdates(printer.id);
+    stopCameraUpdates(printer.id, contents);
     printerTabs.delete(printer.id);
     printerWindows.delete(printer.id);
   });
 
   return window;
+}
+
+function openCameraWindow(printer) {
+  const opened = cameraWindows.get(printer.id)?.window;
+  if (opened) {
+    if (opened.isMinimized()) opened.restore();
+    opened.show();
+    opened.focus();
+    return;
+  }
+
+  const width = 960;
+  const height = 600;
+  const previous = [...cameraWindows.values()].pop()?.window;
+  const window = new BrowserWindow({
+    width,
+    height,
+    ...getPrinterWindowPosition(width, height, previous),
+    minWidth: 320,
+    minHeight: 240,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.resolve(__dirname, 'preload.cjs'),
+      // Сервер камеры обычно не разрешает чтение картинки другим страницам (CORS)
+      webSecurity: false,
+    },
+    title: printer.name,
+    icon: getIconPath(),
+    backgroundColor: '#0a1628',
+    autoHideMenuBar: true,
+  });
+  cameraWindows.set(printer.id, { window, printer });
+  window.loadFile('src/camera-window.html');
+
+  const contents = window.webContents;
+  window.on('closed', () => {
+    stopCameraUpdates(printer.id, contents);
+    cameraWindows.delete(printer.id);
+  });
 }
 
 /** Принтер этого окна, если адрес — страница его веб-интерфейса. */
@@ -932,6 +970,20 @@ ipcMain.handle('open-printer-window', (event, printerData) => {
   }
 });
 
+ipcMain.handle('open-camera-window', (event, printerData) => {
+  openCameraWindow(toPrinterTabData(printerData));
+});
+
+ipcMain.handle('get-camera-printer', (event) => {
+  return [...cameraWindows.values()].find(({ window }) => window.webContents === event.sender)
+    ?.printer;
+});
+
+ipcMain.handle('find-printer-web-port', async (event, ip) => {
+  const { findKlipperWebPort } = await import('./network-scanner.js');
+  return findKlipperWebPort(ip);
+});
+
 // Кнопки над интерфейсом принтера
 ipcMain.on('printer-tab-action', (event, printerId, action) => {
   if (action !== 'power-status') showMainWindow();
@@ -954,6 +1006,17 @@ ipcMain.on('sync-printer-tabs', (event, printers) => {
     if (JSON.stringify(updated) === JSON.stringify(tab)) continue;
     printerTabs.set(id, updated);
     sendToPrinterWindow(id, 'update-printer-tab', updated);
+  }
+  for (const [id, camera] of [...cameraWindows]) {
+    const printer = printers.find((p) => String(p.id) === id);
+    if (!printer) {
+      camera.window.close();
+      continue;
+    }
+    const updated = toPrinterTabData(printer);
+    if (JSON.stringify(updated) === JSON.stringify(camera.printer)) continue;
+    camera.printer = updated;
+    camera.window.webContents.send('camera-printer-changed');
   }
 });
 
@@ -1899,6 +1962,7 @@ ipcMain.on('send-bambu-data', (event, printerId, data) => {
 // ===== BAMBU LAB CAMERA MANAGEMENT =====
 
 const cameraIntervals = new Map(); // printerId -> interval
+const cameraViewers = new Map(); // printerId -> окна, где эта камера открыта (webContents)
 
 // Функция sendCameraLog удалена для продакшена
 
@@ -1965,11 +2029,20 @@ async function fetchBambuCamera(ip, accessCode, model = 'P1S') {
 /**
  * Запуск периодической загрузки камеры для принтера
  */
-function startCameraUpdates(printerId) {
-  // Останавливаем существующий интервал если есть
-  stopCameraUpdates(printerId);
+function startCameraUpdates(printerId, viewer) {
+  // Камера одна на все окна: запускаем заново, остальные окна остаются в списке
+  clearInterval(cameraIntervals.get(printerId));
+  cameraIntervals.delete(printerId);
+  if (!cameraViewers.has(printerId)) cameraViewers.set(printerId, new Set());
+  cameraViewers.get(printerId).add(viewer);
 
-  const printerData = printerTabs.get(printerId);
+  const sendToViewers = (channel, ...args) => {
+    for (const contents of cameraViewers.get(printerId) || []) {
+      if (!contents.isDestroyed()) contents.send(channel, printerId, ...args);
+    }
+  };
+
+  const printerData = cameraWindows.get(printerId)?.printer || printerTabs.get(printerId);
 
   if (!printerData) {
     console.error('[CAMERA] No printer data found for ID:', printerId);
@@ -1986,6 +2059,7 @@ function startCameraUpdates(printerId) {
 
   if (!accessCode) {
     console.error('[CAMERA] No access code for printer:', printerId);
+    sendToViewers('bambu-camera-failed');
     return;
   }
 
@@ -2032,9 +2106,8 @@ function startCameraUpdates(printerId) {
     loading = true;
     try {
       const imageDataUrl = await fetchBambuCamera(cleanIp, accessCode, model);
-      if (imageDataUrl) {
-        sendToPrinterWindow(printerId, 'bambu-camera-update', printerId, imageDataUrl);
-      }
+      if (imageDataUrl) sendToViewers('bambu-camera-update', imageDataUrl);
+      else sendToViewers('bambu-camera-failed');
     } finally {
       loading = false;
     }
@@ -2044,9 +2117,13 @@ function startCameraUpdates(printerId) {
 }
 
 /**
- * Остановка загрузки камеры
+ * Окну камера больше не нужна; последнее окно останавливает загрузку
  */
-function stopCameraUpdates(printerId) {
+function stopCameraUpdates(printerId, viewer) {
+  const viewers = cameraViewers.get(printerId);
+  viewers?.delete(viewer);
+  if (viewers?.size) return;
+  cameraViewers.delete(printerId);
   if (cameraIntervals.has(printerId)) {
     clearInterval(cameraIntervals.get(printerId));
     cameraIntervals.delete(printerId);
@@ -2060,12 +2137,12 @@ ipcMain.on('start-camera-updates', (event, printerId) => {
   console.log('[CAMERA IPC] Start camera updates requested for:', printerId);
   console.log('[CAMERA IPC] printerTabs has this ID?:', printerTabs.has(printerId));
   console.log('[CAMERA IPC] Available printer IDs:', Array.from(printerTabs.keys()));
-  startCameraUpdates(printerId);
+  startCameraUpdates(printerId, event.sender);
 });
 
 ipcMain.on('stop-camera-updates', (event, printerId) => {
   console.log('[CAMERA IPC] Stop camera updates requested for:', printerId);
-  stopCameraUpdates(printerId);
+  stopCameraUpdates(printerId, event.sender);
 });
 
 // IPC обработчик для управления Bambu Lab принтером
@@ -2526,5 +2603,5 @@ app.on('before-quit', async () => {
   }
   bambuConnections.clear();
 
-  for (const window of [...printerWindows.values()]) window.destroy();
+  for (const window of getPrinterWindows()) window.destroy();
 });

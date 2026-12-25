@@ -655,6 +655,9 @@ connection = Connection
 camera = Camera
 last_update = Last Update
 camera_image_not_available = Camera image not available
+camera_window_title = Camera — {name}
+camera_connecting = Connecting to the camera…
+camera_no_answer = The camera is not responding. Check that the printer is on and the camera is visible in its web interface. The connection is retried automatically.
 
 # Status history
 history = History

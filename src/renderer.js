@@ -214,7 +214,8 @@ async function initApp() {
           populateAnalyticsPrinterSelect();
           setAnalyticsTab(currentAnalyticsTab);
         }
-        if (document.getElementById('historyModal').style.display === 'block') renderStatusHistory();
+        if (document.getElementById('historyModal').style.display === 'block')
+          renderStatusHistory();
         addConsoleMessage(t('language_changed'), 'info');
       });
     }
@@ -533,10 +534,8 @@ function updateModalTranslations() {
     // Новые подписи для детализированных чекбоксов неэффективности
     const labelGaps = document.getElementById('labelInefficiencyGaps');
     const labelPauses = document.getElementById('labelInefficiencyPauses');
-    if (labelGaps)
-      labelGaps.textContent = t('inefficiency_gaps');
-    if (labelPauses)
-      labelPauses.textContent = t('inefficiency_pauses');
+    if (labelGaps) labelGaps.textContent = t('inefficiency_gaps');
+    if (labelPauses) labelPauses.textContent = t('inefficiency_pauses');
     if (programStartSpan) programStartSpan.textContent = t('program_start');
     if (saveBtn) saveBtn.textContent = t('save');
     if (testBtn) testBtn.textContent = t('test_connection');
@@ -609,7 +608,6 @@ function updateModalTranslations() {
   // Обновляем переводы для кнопки массовой печати
   const massPrintBtn = document.querySelector('[data-i18n="mass_print_btn"]');
   if (massPrintBtn) massPrintBtn.textContent = t('mass_print_btn');
-
 
   // Обновляем кнопки в модальном окне сканирования
   const selectAllBtn = document.getElementById('selectAllBtnText');
@@ -1391,15 +1389,9 @@ async function toggleWebServer() {
       // Останавливаем сервер
       const result = await window.electronAPI.stopWebServer();
       if (result.success) {
-        addConsoleMessage(
-          '🛑 ' + t('web_server_stopped'),
-          'success',
-        );
+        addConsoleMessage('🛑 ' + t('web_server_stopped'), 'success');
       } else {
-        addConsoleMessage(
-          '❌ ' + `${t('web_server_stop_error')} ${result.error}`,
-          'error',
-        );
+        addConsoleMessage('❌ ' + `${t('web_server_stop_error')} ${result.error}`, 'error');
       }
     } else {
       // Запускаем сервер
@@ -1407,15 +1399,9 @@ async function toggleWebServer() {
       const result = await window.electronAPI.startWebServer(port);
 
       if (result.success) {
-        addConsoleMessage(
-          `✅ ${t('web_server_started', { url: result.info.url })}`,
-          'success',
-        );
+        addConsoleMessage(`✅ ${t('web_server_started', { url: result.info.url })}`, 'success');
       } else {
-        addConsoleMessage(
-          '❌ ' + `${t('web_server_start_error')} ${result.error}`,
-          'error',
-        );
+        addConsoleMessage('❌ ' + `${t('web_server_start_error')} ${result.error}`, 'error');
       }
     }
 
@@ -1438,15 +1424,9 @@ async function openWebInterfaceLink(event) {
   try {
     const result = await window.electronAPI.openWebInterface();
     if (result && result.success) {
-      addConsoleMessage(
-        '✅ ' + t('web_interface_opened'),
-        'success',
-      );
+      addConsoleMessage('✅ ' + t('web_interface_opened'), 'success');
     } else {
-      addConsoleMessage(
-        '❌ ' + t('web_server_not_running'),
-        'error',
-      );
+      addConsoleMessage('❌ ' + t('web_server_not_running'), 'error');
     }
   } catch (error) {
     console.error('Error opening web interface:', error);
@@ -1521,9 +1501,7 @@ async function clearPrinterAnalytics() {
 
   if (!printer) return;
 
-  const confirmed = confirm(
-    t('clear_printer_confirm', { name: printer.name }),
-  );
+  const confirmed = confirm(t('clear_printer_confirm', { name: printer.name }));
   if (!confirmed) return;
 
   const beforeCount = analytics.events.length;
@@ -1540,7 +1518,10 @@ async function clearPrinterAnalytics() {
   }
 
   await saveAnalytics();
-  addConsoleMessage(`🗑️ ${t('clear_printer_done', { count: removed, name: printer.name })}`, 'warning');
+  addConsoleMessage(
+    `🗑️ ${t('clear_printer_done', { count: removed, name: printer.name })}`,
+    'warning',
+  );
 
   // Refresh analytics tab
   setAnalyticsTab(currentAnalyticsTab);
@@ -1730,10 +1711,7 @@ async function deleteAllPrinters() {
   updatePrintersDisplay();
   closeNetworkScanModal();
 
-  addConsoleMessage(
-    `🗑️ ${t('all_printers_deleted')} ${deletedCount}`,
-    'warning',
-  );
+  addConsoleMessage(`🗑️ ${t('all_printers_deleted')} ${deletedCount}`, 'warning');
 
   if (IS_DEV) {
     console.log(`[DeleteAll] Successfully deleted ${deletedCount} printers`);
@@ -2597,7 +2575,6 @@ function ensurePrinterType(printer) {
 async function testPrinterConnection(printer, isManualCheck = false) {
   ensurePrinterType(printer);
 
-
   if (printer.type === 'bambu') {
     return await testBambuLabConnection(printer, isManualCheck);
   } else {
@@ -2619,10 +2596,7 @@ async function testBambuLabConnection(printer, isManualCheck = false) {
   // Проверяем, что у принтера есть необходимые данные для подключения
   if (!printer.accessCode || !printer.serialNumber) {
     if (isManualCheck) {
-      addConsoleMessage(
-        `⚠️ ${printer.name} - ${t('bambu_missing_credentials')}`,
-        'warning',
-      );
+      addConsoleMessage(`⚠️ ${printer.name} - ${t('bambu_missing_credentials')}`, 'warning');
     }
     printer.status = 'offline';
     printer.connectionType = null;
@@ -3039,11 +3013,9 @@ async function updatePrinterData(printer) {
       'heater_bed',
       ...sensors,
     ];
-    const response = await klipperFetch(
-      printer,
-      `/printer/objects/query?${objects.join('&')}`,
-      { timeout: CONFIG.CONNECTION_TIMEOUT },
-    );
+    const response = await klipperFetch(printer, `/printer/objects/query?${objects.join('&')}`, {
+      timeout: CONFIG.CONNECTION_TIMEOUT,
+    });
 
     // Доступ пропал (например, сменили пароль): не показываем старые данные как текущие
     if (response.status === 401 || response.status === 403) {
@@ -3324,8 +3296,15 @@ function createPrinterCard(id) {
     <div class="printer-side">
       <div class="printer-status"></div>
       <div class="progress-text-large"></div>
+      <a href="#" class="camera-link">${t('camera')}</a>
     </div>`;
   const find = (selector) => root.querySelector(selector);
+  find('.camera-link').onclick = (event) => {
+    event.preventDefault();
+    event.stopPropagation(); // щелчок по самой карточке открывает интерфейс принтера
+    const printer = printers.find((p) => String(p.id) === id);
+    if (printer) window.electronAPI.openCameraWindow(printer);
+  };
   return {
     root,
     name: find('.name-text'),
@@ -3827,7 +3806,8 @@ function getCurrencySymbol(code) {
 // 5.2. Metrics Calculation (исправлено 09.10.2025: timezone issue + initial state)
 
 function getAnalyticsRange(periodKey, customRange) {
-  if (periodKey === 'custom' && customRange) return { since: customRange.from, until: customRange.to };
+  if (periodKey === 'custom' && customRange)
+    return { since: customRange.from, until: customRange.to };
   const days = { '1d': 1, '30d': 30 }[periodKey] || 7;
   return { since: Date.now() - days * 24 * 60 * 60 * 1000, until: Date.now() };
 }
@@ -5111,7 +5091,6 @@ async function savePrintersToStorage() {
   } else {
     localStorage.setItem('3d-printer-printers', JSON.stringify(printersData));
   }
-
 }
 
 async function loadPrintersFromStorage() {
@@ -5463,7 +5442,6 @@ async function loadTelegramSettings() {
   if (powerOffInput) powerOffInput.checked = telegramConfig.notifications.powerOff !== false;
   if (emergencyShutdownInput)
     emergencyShutdownInput.checked = telegramConfig.notifications.emergencyShutdown !== false;
-
 }
 
 async function saveTelegramSettings() {
@@ -6271,10 +6249,7 @@ function addPrinterFromScan(printerData) {
     }
   }
 
-  addConsoleMessage(
-    `📝 ${t('printer_info_filled')}`,
-    'info',
-  );
+  addConsoleMessage(`📝 ${t('printer_info_filled')}`, 'info');
 }
 
 // ===== BATCH ADD AND EXPORT/IMPORT FUNCTIONS =====
@@ -6913,10 +6888,7 @@ async function testKlipperConnectionOnly() {
         `[AUTH] Connection failed without auth: ${response.status} ${response.statusText}`,
       );
       if (response.status === 401 || response.status === 403) {
-        addConsoleMessage(
-          t('klipper_test_auth', { status: response.status }),
-          'warning',
-        );
+        addConsoleMessage(t('klipper_test_auth', { status: response.status }), 'warning');
       } else {
         addConsoleMessage(
           `${t('klipper_test_failed')} ${response.status} ${response.statusText}`,
@@ -7240,10 +7212,7 @@ async function testKlipperAuthFromEdit() {
   const finalPassword = password || printer.authPassword;
 
   if (!finalUsername || !finalPassword) {
-    addConsoleMessage(
-      t('klipper_need_credentials'),
-      'warning',
-    );
+    addConsoleMessage(t('klipper_need_credentials'), 'warning');
     return;
   }
 
@@ -7815,7 +7784,6 @@ async function confirmPowerOff() {
           result = await window.electronAPI.haControlSwitch(printerId, 'turn_off');
         }
       }
-
     }
 
     if (result && result.success) {
@@ -7823,9 +7791,7 @@ async function confirmPowerOff() {
         updatePrinterPowerStatus(printerId);
       }, 500);
     } else {
-      alert(
-        `${t('power_control_error')}: ${result ? result.error : 'Unknown error'}`,
-      );
+      alert(`${t('power_control_error')}: ${result ? result.error : 'Unknown error'}`);
     }
   } catch (error) {
     alert(`${t('error')}: ${error.message}`);
@@ -7898,10 +7864,7 @@ function showUpdateNotification(info) {
   }
 
   // Логируем в консоль
-  addConsoleMessage(
-    `🎉 ${t('update_available_console')}: ${info.latestVersion}`,
-    'success',
-  );
+  addConsoleMessage(`🎉 ${t('update_available_console')}: ${info.latestVersion}`, 'success');
 }
 
 /**
@@ -7947,7 +7910,7 @@ function downloadUpdate() {
  */
 async function manualCheckForUpdates() {
   // Показываем индикатор загрузки
-  addConsoleMessage('🔍 ' + (t('checking_updates')), 'info');
+  addConsoleMessage('🔍 ' + t('checking_updates'), 'info');
 
   try {
     const info = await window.electronAPI.checkForUpdates();
@@ -7963,7 +7926,7 @@ async function manualCheckForUpdates() {
     }
   } catch (error) {
     // Ошибка - показываем модальное окно с ошибкой
-    alert((t('update_check_error')) + ': ' + error.message);
+    alert(t('update_check_error') + ': ' + error.message);
   }
 }
 
@@ -8020,10 +7983,7 @@ function showNoUpdateModal(info) {
   }
 
   // Логируем в консоль
-  addConsoleMessage(
-    `✅ ${t('no_updates')}: ${info.currentVersion}`,
-    'success',
-  );
+  addConsoleMessage(`✅ ${t('no_updates')}: ${info.currentVersion}`, 'success');
 }
 
 /**
@@ -8113,11 +8073,11 @@ async function testTuyaConnection() {
   }
 
   if (!accessId || !accessSecret) {
-    showTuyaStatus('❌ ' + (t('fill_all_fields')), 'error');
+    showTuyaStatus('❌ ' + t('fill_all_fields'), 'error');
     return;
   }
 
-  showTuyaStatus('🔄 ' + (t('testing_connection')), 'info');
+  showTuyaStatus('🔄 ' + t('testing_connection'), 'info');
 
   try {
     const result = await window.electronAPI.setupTuya({
@@ -8127,7 +8087,7 @@ async function testTuyaConnection() {
     });
 
     if (result.success) {
-      showTuyaStatus('✅ ' + (t('connection_success')), 'success');
+      showTuyaStatus('✅ ' + t('connection_success'), 'success');
     } else {
       showTuyaStatus(`❌ ${t('error')}: ${result.error}`, 'error');
     }
@@ -8154,11 +8114,11 @@ async function saveTuyaConfig() {
   }
 
   if (!accessId || !accessSecret) {
-    showTuyaStatus('❌ ' + (t('fill_all_fields')), 'error');
+    showTuyaStatus('❌ ' + t('fill_all_fields'), 'error');
     return;
   }
 
-  showTuyaStatus('💾 ' + (t('saving')), 'info');
+  showTuyaStatus('💾 ' + t('saving'), 'info');
 
   try {
     const result = await window.electronAPI.setupTuya({
@@ -8168,7 +8128,7 @@ async function saveTuyaConfig() {
     });
 
     if (result.success) {
-      showTuyaStatus('✅ ' + (t('settings_saved')), 'success');
+      showTuyaStatus('✅ ' + t('settings_saved'), 'success');
 
       // Обновляем placeholder для следующего открытия
       secretInput.dataset.hasSaved = 'true';
@@ -8349,11 +8309,11 @@ async function testHomeAssistantConnection() {
   const token = document.getElementById('haToken').value;
 
   if (!baseUrl || !token) {
-    showHAStatus('❌ ' + (t('fill_all_fields')), 'error');
+    showHAStatus('❌ ' + t('fill_all_fields'), 'error');
     return;
   }
 
-  showHAStatus('🔄 ' + (t('testing_connection')), 'info');
+  showHAStatus('🔄 ' + t('testing_connection'), 'info');
 
   try {
     const result = await window.electronAPI.setupHomeAssistant({
@@ -8362,7 +8322,7 @@ async function testHomeAssistantConnection() {
     });
 
     if (result.success) {
-      showHAStatus('✅ ' + (t('connection_success')), 'success');
+      showHAStatus('✅ ' + t('connection_success'), 'success');
     } else {
       showHAStatus(`❌ ${t('error')}: ${result.error}`, 'error');
     }
@@ -8388,11 +8348,11 @@ async function saveHomeAssistantConfig() {
   }
 
   if (!baseUrl || !token) {
-    showHAStatus('❌ ' + (t('fill_all_fields')), 'error');
+    showHAStatus('❌ ' + t('fill_all_fields'), 'error');
     return;
   }
 
-  showHAStatus('💾 ' + (t('saving')), 'info');
+  showHAStatus('💾 ' + t('saving'), 'info');
 
   try {
     const result = await window.electronAPI.setupHomeAssistant({
@@ -8401,7 +8361,7 @@ async function saveHomeAssistantConfig() {
     });
 
     if (result.success) {
-      showHAStatus('✅ ' + (t('settings_saved')), 'success');
+      showHAStatus('✅ ' + t('settings_saved'), 'success');
 
       // Обновляем placeholder для следующего открытия
       tokenInput.dataset.hasSaved = 'true';
@@ -8476,7 +8436,6 @@ async function togglePrinterPower(printerId) {
           result = await window.electronAPI.haControlSwitch(printerId, 'turn_on');
         }
       }
-
     }
 
     if (result && result.success) {
@@ -8484,9 +8443,7 @@ async function togglePrinterPower(printerId) {
         updatePrinterPowerStatus(printerId);
       }, 500);
     } else {
-      alert(
-        `${t('power_control_error')}: ${result ? result.error : 'Unknown error'}`,
-      );
+      alert(`${t('power_control_error')}: ${result ? result.error : 'Unknown error'}`);
     }
   } catch (error) {
     alert(`${t('error')}: ${error.message}`);
@@ -8551,17 +8508,16 @@ window.electronAPI.onPrinterPoweredOff((data) => {
 
     switch (data.reason) {
       case 'auto_shutdown_after_complete':
-        reasonText =
-          t('power_off_reason_complete');
-        eventText = '🔌 ' + (t('power_off_auto'));
+        reasonText = t('power_off_reason_complete');
+        eventText = '🔌 ' + t('power_off_auto');
         break;
       case 'auto_shutdown_after_error':
         reasonText = t('power_off_reason_error');
-        eventText = '⚠️ ' + (t('power_off_error'));
+        eventText = '⚠️ ' + t('power_off_error');
         break;
       default:
         reasonText = data.reason;
-        eventText = '🔌 ' + (t('power_off'));
+        eventText = '🔌 ' + t('power_off');
     }
 
     sendTelegramNotification({

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' 'unsafe-inline' data: https: http:; script-src 'self'"
+    />
+    <title>3D Printer Control Panel</title>
+    <style>
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: #0a1628;
+        color: #e0e6ed;
+        font:
+          16px 'Segoe UI',
+          sans-serif;
+      }
+
+      #cameraSelect {
+        margin: 8px;
+        padding: 6px 10px;
+        align-self: center;
+        background: #1a2942;
+        color: inherit;
+        border: 1px solid rgba(0, 212, 255, 0.4);
+        border-radius: 6px;
+        font: inherit;
+      }
+
+      main {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+      }
+
+      canvas {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+
+      /* Связь пропала: последний кадр остаётся, но видно, что он старый */
+      main.no-signal canvas {
+        opacity: 0.25;
+      }
+
+      #cameraMessage {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        white-space: pre-line;
+      }
+
+      main.no-signal #cameraMessage {
+        display: flex;
+      }
+    </style>
+  </head>
+  <body>
+    <select id="cameraSelect" hidden></select>
+    <main class="no-signal">
+      <canvas id="cameraImage" width="0" height="0"></canvas>
+      <div id="cameraMessage"></div>
+    </main>
+    <script src="translations.js"></script>
+    <script src="klipper-auth.js"></script>
+    <script src="camera-window.js"></script>
+  </body>
+</html>
