@@ -6,6 +6,7 @@ import {
   Menu,
   dialog,
   Tray,
+  Notification,
   nativeImage,
   screen,
   webFrameMain,
@@ -336,6 +337,7 @@ function createTray() {
   }
   tray.setToolTip('3D Printer Control Panel');
   tray.on('click', toggleMainWindow);
+  tray.on('balloon-click', showMainWindow);
   updateTrayMenu();
 }
 
@@ -349,6 +351,20 @@ function updateTrayMenu() {
     ]),
   );
 }
+
+// Всплывающее сообщение над значком — только пока главное окно свёрнуто
+ipcMain.on('show-tray-message', (event, { status, title, text }) => {
+  if (!tray || !mainWindow || (mainWindow.isVisible() && !mainWindow.isMinimized())) return;
+  if (process.platform === 'win32') {
+    const iconType = { error: 'error', paused: 'warning' }[status] || 'info';
+    // Ограничения Windows: 63 знака в заголовке, 255 в тексте
+    tray.displayBalloon({ iconType, title: title.slice(0, 63), content: text.slice(0, 255) });
+  } else if (Notification.isSupported()) {
+    const notification = new Notification({ title, body: text });
+    notification.on('click', showMainWindow);
+    notification.show();
+  }
+});
 
 // Картинку и подсказку готовит tray-status.js; в ответ — размер значка для текущего масштаба
 ipcMain.handle('update-tray', (event, { icon, tooltip }) => {

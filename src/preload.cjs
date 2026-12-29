@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Значок у часов
   updateTray: (state) => ipcRenderer.invoke('update-tray', state),
+  showTrayMessage: (message) => ipcRenderer.send('show-tray-message', message),
 
   // Key-value storage API backed by electron-store in main process
   storeGet: (key, defaultValue) => ipcRenderer.invoke('store-get', key, defaultValue),

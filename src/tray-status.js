@@ -109,7 +109,7 @@ function getTrayPrinterState(printer) {
     }
     if (percent !== null) percent = Math.min(100, Math.max(0, Math.round(percent)));
   }
-  return { name: printer.name, status, percent, minutesLeft, rough };
+  return { id: String(printer.id), name: printer.name, status, percent, minutesLeft, rough };
 }
 
 function getTrayStates(list) {
@@ -122,20 +122,25 @@ function getTrayStates(list) {
     );
 }
 
+/** Состояние словами: «печать 45%, ост. 1 ч 20 мин». */
+function getTrayStatusText(state) {
+  let text = t(`tray_${state.status}`);
+  if (state.percent !== null) text += ` ${state.percent}%`;
+  if (state.status === 'printing' && state.minutesLeft !== null) {
+    const minutes = Math.max(1, Math.round(state.minutesLeft));
+    const hours = Math.floor(minutes / 60);
+    text += `, ${t('tray_left')} ${state.rough ? '~' : ''}${hours ? `${hours} ${t('tray_h')} ` : ''}${minutes % 60} ${t('tray_m')}`;
+  }
+  return text;
+}
+
 function getTrayTooltip(states, hasUpdate = false) {
   const header = hasUpdate ? [t('tray_update')] : [];
   if (!states.length) return [...header, t('tray_empty')].join('\n');
 
   const lines = states.slice(0, TRAY_TOOLTIP_PRINTERS).map((s) => {
     const name = s.name.length > 24 ? `${s.name.slice(0, 23)}…` : s.name;
-    let line = `${name}: ${t(`tray_${s.status}`)}`;
-    if (s.percent !== null) line += ` ${s.percent}%`;
-    if (s.status === 'printing' && s.minutesLeft !== null) {
-      const minutes = Math.max(1, Math.round(s.minutesLeft));
-      const hours = Math.floor(minutes / 60);
-      line += `, ${t('tray_left')} ${s.rough ? '~' : ''}${hours ? `${hours} ${t('tray_h')} ` : ''}${minutes % 60} ${t('tray_m')}`;
-    }
-    return line;
+    return `${name}: ${getTrayStatusText(s)}`;
   });
 
   // С длинными названиями пять строк могут не поместиться — тогда меньше
@@ -144,6 +149,30 @@ function getTrayTooltip(states, hasUpdate = false) {
     if (tooltip.length <= TRAY_TOOLTIP_LIMIT) return tooltip;
   }
   return [...header, lines[0]].join('\n').slice(0, TRAY_TOOLTIP_LIMIT);
+}
+
+let lastTrayStatuses = null; // { icon: состояние на значке, printers: id → состояние }
+
+/**
+ * Всплывающее сообщение, когда у значка сменилось состояние; null — не сменилось.
+ * Заполнение круга при печати не считается, иначе сообщение было бы на каждый процент.
+ */
+function getTrayMessage(states) {
+  const previous = lastTrayStatuses;
+  const icon = states[0]?.status;
+  lastTrayStatuses = { icon, printers: new Map(states.map((s) => [s.id, s.status])) };
+  if (!icon || !previous?.icon || previous.icon === icon) return null;
+
+  const changed = states.filter(
+    ({ id, status }) => previous.printers.has(id) && previous.printers.get(id) !== status,
+  );
+  const shown = changed.length ? changed.slice(0, TRAY_TOOLTIP_PRINTERS) : [states[0]];
+  if (shown.length === 1) {
+    const text = getTrayStatusText(shown[0]);
+    return { status: icon, title: shown[0].name, text: text[0].toUpperCase() + text.slice(1) };
+  }
+  const lines = shown.map((s) => `${s.name}: ${getTrayStatusText(s)}`);
+  return { status: icon, title: '3D Printer Control Panel', text: lines.join('\n') };
 }
 
 /** Рисует значок: круг цвета состояния, у паузы «||», у ошибки «!»; у печати белый круг заполняется синим. */
@@ -203,6 +232,8 @@ async function refreshTray() {
     queuePrinterTask(printer, 'estimate', loadSlicerEstimate);
   });
   const states = getTrayStates(printers);
+  const message = getTrayMessage(states);
+  if (message) window.electronAPI.showTrayMessage(message);
   const tooltip = getTrayTooltip(states, Boolean(updateInfo?.hasUpdate));
   const first = states[0] || { status: 'offline', percent: null };
   const key = JSON.stringify([first.status, first.percent, tooltip, trayIconSize]);
